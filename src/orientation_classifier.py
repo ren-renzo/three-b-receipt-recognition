@@ -71,7 +71,7 @@ def predict_orientation(model, image_path):
         )
 
         angle = int(
-            str(label).replace("°", "")
+            str(label).rstrip("?")
         )
 
         return {

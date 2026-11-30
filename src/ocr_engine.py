@@ -2,7 +2,6 @@
 import json
 import time
 from pathlib import Path
-from paddleocr import PaddleOCR
 
 
 # ==============================
@@ -22,6 +21,7 @@ OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 # ==============================
 
 def initialize_ocr():
+    from paddleocr import PaddleOCR
 
     print("Initializing PaddleOCR...", flush=True)
 
@@ -55,7 +55,7 @@ def initialize_ocr():
 # 3. RECOGNIZE RECEIPT TEXT
 # ==============================
 
-def recognize_receipt(ocr, image_path, receipt_id):
+def recognize_receipt(ocr, image_path, receipt_id, visualization_dir=OUTPUT_DIR):
 
     if not image_path.is_file():
         raise FileNotFoundError(image_path)
@@ -79,7 +79,7 @@ def recognize_receipt(ocr, image_path, receipt_id):
 
         for index, (text, score, polygon, box) in enumerate(
             zip(texts, scores, polygons, boxes, strict=True),
-            start=1
+            start=len(text_regions) + 1
         ):
 
             region = {
@@ -93,7 +93,8 @@ def recognize_receipt(ocr, image_path, receipt_id):
             text_regions.append(region)
 
         # Generate OCR visualization
-        result.save_to_img(str(OUTPUT_DIR))
+        if visualization_dir is not None:
+            result.save_to_img(str(visualization_dir))
 
     output = {
         "receipt_id": receipt_id,

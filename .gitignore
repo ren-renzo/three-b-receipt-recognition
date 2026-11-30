@@ -19,6 +19,7 @@ dataset/splits/
 # Virtual environments
 .venv/
 .venv-ocr/
+.venv-api/
 venv/
 env/
 
@@ -30,6 +31,7 @@ __pycache__/
 # Environment variables
 .env
 .env.*
+!.env.phase14.example
 
 # OCR model caches
 .paddleocr/
@@ -41,3 +43,7 @@ outputs/
 # Private receipt images
 dataset/raw/
 dataset/processed/
+# Local owner feedback SQLite databases and sidecars
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm

@@ -1,0 +1,168 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "3B Receipt Engine extraction result",
+  "type": "object",
+  "required": [
+    "schema_version", "receipt_id", "layout", "layout_detection", "supplier",
+    "ocr_source", "ocr_sha256", "image_path", "items", "returns",
+    "purchase_totals", "return_totals", "footer_validation_status", "footer_validation",
+    "unresolved_rows", "unresolved_return_rows", "discarded_ocr_regions",
+    "status", "requires_owner_confirmation", "timing"
+  ],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "receipt_id": {"type": "string", "minLength": 1},
+    "layout": {
+      "enum": ["tabular", "delivery_receipt", "quotation", "thermal_two_line",
+               "complex_sales_invoice", "handwritten_order_slip", "unsupported"]
+    },
+    "layout_detection": {
+      "type": "object",
+      "required": ["layout", "score", "ambiguous", "candidates", "reason"],
+      "properties": {
+        "score": {"type": "number", "minimum": 0, "maximum": 1},
+        "ambiguous": {"type": "boolean"},
+        "candidates": {"type": "array"}
+      }
+    },
+    "supplier": {
+      "type": "object",
+      "required": ["profile", "name", "source"]
+    },
+    "ocr_source": {"type": "string"},
+    "ocr_sha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"},
+    "image_path": {"type": ["string", "null"]},
+    "items": {
+      "type": "array",
+      "items": {
+        "allOf": [
+          {"$ref": "#/$defs/record"},
+          {
+            "required": ["product_name", "identity_classification", "ocr_retry"],
+            "properties": {
+              "transaction_type": {"const": "purchase"},
+              "classification": {"enum": ["EXISTING", "NEW", "REVIEW"]},
+              "product_name": {"type": "string"}
+            }
+          }
+        ]
+      }
+    },
+    "returns": {
+      "type": "array",
+      "items": {
+        "allOf": [
+          {"$ref": "#/$defs/record"},
+          {
+            "properties": {
+              "transaction_type": {"const": "return"},
+              "classification": {"type": "null"},
+              "stock_quantity": {"type": "null"}
+            }
+          }
+        ]
+      }
+    },
+    "purchase_totals": {"$ref": "#/$defs/totals"},
+    "return_totals": {"$ref": "#/$defs/totals"},
+    "footer_validation_status": {
+      "enum": ["not_validated", "not_found", "validated", "needs_review", "manual_review"]
+    },
+    "footer_validation": {"type": ["object", "null"]},
+    "unresolved_rows": {"type": "array"},
+    "unresolved_return_rows": {"type": "array"},
+    "discarded_ocr_regions": {"type": "array"},
+    "review_requests": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/review_request"}
+    },
+    "status": {"enum": ["extracted", "needs_review"]},
+    "requires_owner_confirmation": {"const": true},
+    "timing": {"type": "object"}
+  },
+  "$defs": {
+    "quantity": {"type": ["integer", "null"], "minimum": 0},
+    "money": {"type": ["string", "null"], "pattern": "^-?[0-9]+[.][0-9]{2}$"},
+    "totals": {
+      "type": ["object", "null"],
+      "required": ["total_products", "total_quantity", "observed_quantity_sum", "total_amount",
+                   "observed_quantity_rows", "observed_line_total_rows", "quantity_by_unit"],
+      "properties": {
+        "total_products": {"type": "integer", "minimum": 1},
+        "total_quantity": {"$ref": "#/$defs/quantity"},
+        "observed_quantity_sum": {"$ref": "#/$defs/quantity"},
+        "total_amount": {"$ref": "#/$defs/money"},
+        "observed_quantity_rows": {"type": "integer", "minimum": 0},
+        "observed_line_total_rows": {"type": "integer", "minimum": 0},
+        "quantity_by_unit": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}}
+      }
+    },
+    "review_request": {
+      "type": "object",
+      "required": ["review_id", "receipt_id", "kind", "record_id", "fields", "reason",
+                   "source_region_ids", "ocr_evidence", "image_path", "ocr_source", "crop_paths",
+                   "alternatives", "requires_owner_confirmation"],
+      "properties": {
+        "review_id": {"type": "string", "pattern": "^[0-9a-f]{24}$"},
+        "record_id": {"type": ["string", "null"], "pattern": "^[0-9a-f]{24}$"},
+        "kind": {"type": "string"},
+        "fields": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+        "reason": {"type": "string", "minLength": 1},
+        "source_region_ids": {"type": "array", "items": {"type": "integer", "minimum": 1}},
+        "ocr_evidence": {"type": "array"},
+        "image_path": {"type": ["string", "null"]},
+        "ocr_source": {"type": "string"},
+        "crop_paths": {"type": "array", "items": {"type": "string"}},
+        "requires_owner_confirmation": {"const": true}
+      }
+    },
+    "financial_validation": {
+      "type": "object",
+      "required": ["status", "observed", "suggested", "computed_transaction_amount",
+                   "gross_assuming_purchase_unit_basis", "source_region_ids", "requires_owner_confirmation"],
+      "properties": {
+        "status": {
+          "enum": ["consistent", "consistent_under_assumption", "insufficient_observed_fields",
+                   "adjustment_unverified", "price_basis_unverified", "mismatch"]
+        },
+        "observed": {"type": "object"},
+        "suggested": {"type": "object"},
+        "computed_transaction_amount": {"$ref": "#/$defs/money"},
+        "gross_assuming_purchase_unit_basis": {"$ref": "#/$defs/money"},
+        "requires_owner_confirmation": {"const": true}
+      }
+    },
+    "record": {
+      "type": "object",
+      "required": ["row_id", "transaction_type", "original_description", "raw_description",
+                   "suggested_description", "quantity", "unit", "package_quantity", "units_per_package",
+                   "stock_quantity", "unit_cost", "line_total", "source_regions", "classification",
+                   "review_reasons", "catalog_candidates", "product_attributes", "requires_owner_confirmation"],
+      "properties": {
+        "row_id": {"type": "integer", "minimum": 1},
+        "record_id": {"type": "string", "pattern": "^[0-9a-f]{24}$"},
+        "cost_basis": {"enum": ["per_piece", "unverified"]},
+        "stock_conversion": {"enum": ["direct_piece", "verified_supplier_rule", "requires_confirmation", "unavailable"]},
+        "suggested_quantity": {"$ref": "#/$defs/quantity"},
+        "suggested_unit_cost": {"$ref": "#/$defs/money"},
+        "suggested_line_total": {"$ref": "#/$defs/money"},
+        "financial_validation": {"$ref": "#/$defs/financial_validation"},
+        "original_description": {"type": "string"},
+        "raw_description": {"type": "string"},
+        "suggested_description": {"type": ["string", "null"]},
+        "quantity": {"$ref": "#/$defs/quantity"},
+        "unit": {"type": ["string", "null"]},
+        "package_quantity": {"$ref": "#/$defs/quantity"},
+        "units_per_package": {"$ref": "#/$defs/quantity"},
+        "stock_quantity": {"$ref": "#/$defs/quantity"},
+        "unit_cost": {"$ref": "#/$defs/money"},
+        "line_total": {"$ref": "#/$defs/money"},
+        "source_regions": {"type": "object"},
+        "catalog_candidates": {"type": "array"},
+        "product_attributes": {"type": ["object", "null"]},
+        "review_reasons": {"type": "array", "items": {"type": "string"}},
+        "requires_owner_confirmation": {"const": true}
+      }
+    }
+  }
+}

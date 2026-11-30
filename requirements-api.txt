@@ -1,0 +1,9 @@
+-r requirements-ocr.txt
+
+# Install into a separate service environment to preserve the Phase 13 lock.
+fastapi==0.165.0
+starlette==1.10.0
+annotated-doc==0.0.7
+opentelemetry-api==1.45.2
+uvicorn==0.55.0
+python-multipart==0.0.34

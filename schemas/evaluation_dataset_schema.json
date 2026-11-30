@@ -1,0 +1,46 @@
+﻿{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Phase 13 evaluation dataset registration manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "category", "samples"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "category": {"enum": ["independent", "adaptive_support", "adaptive_holdout"]},
+    "samples": {"type": "array", "items": {
+      "type": "object", "additionalProperties": false,
+      "required": ["receipt_id", "document_id", "document_group", "image", "annotation",
+                   "prior_use", "attested_by"],
+      "properties": {
+        "receipt_id": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$"},
+        "document_id": {"type": "string", "minLength": 1},
+        "document_group": {"type": "string", "minLength": 1},
+        "image": {"$ref": "#/$defs/source"},
+        "annotation": {"type": "string", "minLength": 1},
+        "saved_ocr": {"type": "array", "maxItems": 1, "items": {"$ref": "#/$defs/source"}},
+        "prior_use": {"enum": ["unseen", "feedback_support"]},
+        "attested_by": {"type": "string", "minLength": 1}
+      }
+    }},
+    "duplicate_reviews": {"type": "array", "items": {
+      "type": "object", "additionalProperties": false,
+      "required": ["image_sha256", "reviewed_by", "decision", "reason"],
+      "properties": {
+        "image_sha256": {"type": "array", "minItems": 2, "maxItems": 2, "uniqueItems": true,
+                        "items": {"type": "string", "pattern": "^[a-f0-9]{64}$"}},
+        "reviewed_by": {"type": "string", "minLength": 1},
+        "decision": {"enum": ["distinct_documents", "same_transaction"]},
+        "reason": {"type": "string", "minLength": 1}
+      }
+    }}
+  },
+  "$defs": {
+    "source": {"type": "object", "required": ["path", "sha256", "bytes"], "additionalProperties": false,
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "bytes": {"type": "integer", "minimum": 1}
+      }
+    }
+  }
+}

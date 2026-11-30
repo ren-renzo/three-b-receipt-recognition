@@ -1,0 +1,50 @@
+﻿{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Phase 12 feedback decision submission",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "event_id", "receipt_id", "extraction_fingerprint", "review_id",
+               "expected_revision", "reviewer", "action", "reason"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "event_id": {"$ref": "#/$defs/id"},
+    "receipt_id": {"$ref": "#/$defs/id"},
+    "extraction_fingerprint": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "review_id": {"type": "string", "pattern": "^[0-9a-f]{24}$"},
+    "expected_revision": {"type": "integer", "minimum": 0, "maximum": 1000000000},
+    "reviewer": {"$ref": "#/$defs/id"},
+    "action": {"enum": ["ACCEPT", "CORRECT", "REJECT", "DEFER"]},
+    "reason": {"type": "string", "minLength": 1, "maxLength": 4096},
+    "fields": {
+      "type": "object", "maxProperties": 24,
+      "additionalProperties": {"$ref": "#/$defs/selection"}
+    },
+    "learning": {
+      "type": "object", "minProperties": 1, "additionalProperties": false,
+      "properties": {
+        "alias": {"enum": ["equivalent_name", "supplier_abbreviation", "catalog_mapping"]},
+        "contextual_ocr": {"const": true},
+        "supplier_rule": {"type": "object", "required": ["topic", "value"], "additionalProperties": false,
+                          "properties": {"topic": {"type": "string"}, "value": {"type": ["string", "object"]}}}
+      }
+    },
+    "training": {
+      "type": "object", "required": ["region_id", "exact_visible_text"],
+      "properties": {"region_id": {"type": "integer", "minimum": 1}, "exact_visible_text": {"const": true}},
+      "additionalProperties": false
+    }
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"},
+    "selection": {
+      "oneOf": [
+        {"type": "object", "required": ["source", "value"], "additionalProperties": false,
+         "properties": {"source": {"const": "corrected"}, "value": {"type": ["string", "integer", "object"]}}},
+        {"type": "object", "required": ["source"], "additionalProperties": false,
+         "properties": {"source": {"enum": ["observed", "suggested"]}}},
+        {"type": "object", "required": ["source", "index"], "additionalProperties": false,
+         "properties": {"source": {"const": "alternative"}, "index": {"type": "integer", "minimum": 0}}}
+      ]
+    }
+  }
+}

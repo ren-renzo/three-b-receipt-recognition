@@ -10,64 +10,11 @@ from catalog_loader import load_catalog, validate_catalog
 from vocabulary_builder import load_vocabulary, normalize_vocabulary
 from candidate_ranker import prepare_catalog
 from supplier_code_extractor import load_supplier_profiles
-from ocr_candidate_selector import select_retry
+from receipt_recognition import evaluate_item, load_retry_index
 
 ROOT = Path(__file__).resolve().parent.parent
 INPUT = ROOT / 'outputs' / 'tabular'
 OUTPUT = ROOT / 'outputs' / 'evaluation' / 'domain_receipt_evaluation.json'
-RETRY_DIR = ROOT / 'outputs' / 'description_retry'
-
-
-def load_retry_index(receipt_id, data):
-    path = RETRY_DIR / f'{receipt_id}_description_retry.json'
-    if not path.exists():
-        return {}
-    retry = json.loads(path.read_text(encoding='utf-8-sig'))
-    if retry.get('receipt_id') != receipt_id or retry.get('ocr_source') != data.get('ocr_source') or retry.get('image_path') != data.get('image_path'):
-        raise ValueError(f'Retry source mismatch: {path}; regenerate retry or use --no-retry')
-    index = {}
-    for product in retry['products']:
-        if product.get('transaction_type') != 'purchase':
-            continue
-        key = product['product_id']
-        if key in index:
-            raise ValueError(f'Duplicate retry product: {receipt_id}/{key}')
-        index[key] = product
-    return index
-
-
-def evaluate_item(item, prepared, vocabulary, profiles, profile, retry=None):
-    raw = item.get('raw_description') or ''
-    description = item.get('suggested_description') or raw
-    result, retry_audit = select_retry(item, retry, prepared, vocabulary, profiles, profile)
-    # Upstream suggestions may themselves contain recognition changes.
-    # Do not promote uncertain rows to import-ready products.
-    reasons = []
-    if retry_audit['changed']:
-        reasons.append('Alternative OCR candidate requires verification')
-    if description != raw:
-        reasons.append('Upstream description suggestion requires verification')
-    if item.get('warnings') or item.get('quantity_warnings') or item.get('status') == 'needs_review':
-        reasons.append('Upstream extraction requires review')
-    for field in ('quantity', 'unit_cost', 'line_total'):
-        if item.get(field) is None:
-            reasons.append(f'Missing {field}')
-    status = 'REVIEW' if reasons else result['classification']
-    return {
-        'row_id': item.get('row_id'),
-        'product_name': result['matching_description'],
-        'quantity': item.get('quantity'),
-        'unit': item.get('unit'),
-        'unit_cost': item.get('unit_cost'),
-        'line_total': item.get('line_total'),
-        'classification': status,
-        'identity_classification': result['classification'],
-        'matched_product_id': result['matched_product_id'] if status == 'EXISTING' else None,
-        'suggested_product_id': result['matched_product_id'] or retry_audit.get('suggested_product_id'),
-        'reason': '; '.join(reasons) if reasons else result['reason'],
-        'requires_owner_confirmation': True,
-        'debug': {'source_item': item, 'classification_result': result, 'ocr_retry': retry_audit},
-    }
 
 
 def main():

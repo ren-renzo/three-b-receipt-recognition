@@ -285,13 +285,19 @@ def calculate_totals(products):
 
 def process_receipt(receipt_id, supplier_profile=None, supplier_profiles=None):
 
+    ocr_path = get_ocr_path(receipt_id)
+    data = load_json(ocr_path)
+    if data.get("receipt_id") != receipt_id:
+        raise ValueError(f"OCR receipt ID mismatch: {ocr_path}")
+    return extract_tabular(data, ocr_path.relative_to(ROOT_DIR).as_posix(),
+                           supplier_profile, supplier_profiles)
+
+
+def extract_tabular(data, ocr_source, supplier_profile=None, supplier_profiles=None):
+    """Run the existing tabular strategy on caller-supplied OCR evidence."""
     if supplier_profile is not None and supplier_profile not in (supplier_profiles or {}):
         raise ValueError(f"Unknown supplier profile: {supplier_profile}")
     quantity_rules = (supplier_profiles or {}).get(supplier_profile, {}).get("quantity_rules")
-
-    ocr_path = get_ocr_path(receipt_id)
-
-    data = load_json(ocr_path)
 
     regions = prepare_regions(
         data["regions"]
@@ -355,13 +361,15 @@ def process_receipt(receipt_id, supplier_profile=None, supplier_profiles=None):
         return_totals["total_amount"]
     )
 
-    return {
-        "receipt_id": receipt_id,
-        "supplier_profile": supplier_profile,
+    footer_start = next((row["row_id"] for row in rows
+                         if row["row_id"] > header_row["row_id"] and is_summary_row(row)), None)
+    footer_regions = [region for row in rows for region in row["regions"]
+                      if footer_start is not None and row["row_id"] >= footer_start]
 
-        "ocr_source": ocr_path.relative_to(
-            ROOT_DIR
-        ).as_posix(),
+    return {
+        "receipt_id": data["receipt_id"],
+        "supplier_profile": supplier_profile,
+        "ocr_source": ocr_source,
 
         "image_path": data.get("image_path"),
 
@@ -404,6 +412,8 @@ def process_receipt(receipt_id, supplier_profile=None, supplier_profiles=None):
         else None
     ),
 
+        "footer_regions": footer_regions,
+        "footer_validation_status": "not_validated",
         "purchase_columns": purchases["columns"],
 
         "return_columns": returns["columns"],

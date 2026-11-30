@@ -1,0 +1,48 @@
+﻿{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Persisted Phase 12 feedback event",
+  "type": "object",
+  "required": ["schema_version", "event_id", "receipt_id", "extraction_fingerprint", "review_id",
+               "record_id", "kind", "reviewer", "verified_at", "origin", "state", "revision",
+               "supersedes_event_id", "action", "reason", "fields", "source_evidence",
+               "ocr_sha256", "image_sha256", "knowledge_version", "learning", "training"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "event_id": {"type": "string"},
+    "receipt_id": {"type": "string"},
+    "extraction_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "review_id": {"type": "string", "pattern": "^[a-f0-9]{24}$"},
+    "record_id": {"type": ["string", "null"], "pattern": "^[a-f0-9]{24}$"},
+    "kind": {"enum": ["product_identity", "transaction_fields", "package_conversion", "return",
+                      "footer_value", "orientation", "handwriting", "unresolved_row",
+                      "unresolved_return", "missing_product", "receipt_layout", "missing_return",
+                      "receipt_supplier", "receipt_completeness"]},
+    "reviewer": {"type": "string", "minLength": 1},
+    "verified_at": {"type": "string", "format": "date-time"},
+    "origin": {"enum": ["OWNER", "SIMULATED"]},
+    "state": {"enum": ["PENDING", "RESOLVED", "REJECTED", "DEFERRED"]},
+    "revision": {"type": "integer", "minimum": 1},
+    "supersedes_event_id": {"type": ["string", "null"]},
+    "action": {"enum": ["ACCEPT", "CORRECT", "REJECT", "DEFER"]},
+    "reason": {"type": "string", "minLength": 1},
+    "fields": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["source", "value", "observed", "suggested", "alternatives"],
+        "properties": {
+          "source": {"enum": ["observed", "suggested", "alternative", "corrected"]},
+          "value": {"type": ["string", "integer", "object"]},
+          "alternatives": {"type": "array"},
+          "selected_alternative": {"type": "integer", "minimum": 0}
+        }
+      }
+    },
+    "source_evidence": {"type": "object"},
+    "ocr_sha256": {"type": ["string", "null"], "pattern": "^[a-f0-9]{64}$"},
+    "image_sha256": {"type": ["string", "null"], "pattern": "^[a-f0-9]{64}$"},
+    "knowledge_version": {"type": "string"},
+    "learning": {"type": ["object", "null"]},
+    "training": {"type": ["object", "null"]}
+  }
+}

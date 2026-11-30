@@ -1,7 +1,8 @@
 """Conservative retry selection. No annotations, OCR reruns or inventory writes."""
 import math
 import re
-from collections import Counter
+from collections import defaultdict
+from rapidfuzz.distance import Levenshtein
 from catalog_loader import compact_text
 from product_classifier import classify_product
 
@@ -32,7 +33,7 @@ def select_retry(item, retry, prepared, vocabulary, profiles, profile):
     audit = {'selected_source': 'baseline', 'changed': False, 'reason': 'No retry evidence', 'candidates': []}
     def finish(result=baseline):
         return result, audit
-    if not retry:
+    if not isinstance(retry, dict) or not retry:
         return finish()
     # A crop does not contain separately recovered continuations or reordered lines.
     if description != raw:
@@ -40,7 +41,8 @@ def select_retry(item, retry, prepared, vocabulary, profiles, profile):
         return finish()
     regions = retry.get('region_results', [])
     ids = item.get('source_regions', {}).get('raw_description', [])
-    if (retry.get('transaction_type') != 'purchase' or len(regions) != 1 or len(ids) != 1
+    if (not isinstance(regions, list) or len(regions) != 1 or not isinstance(regions[0], dict)
+            or retry.get('transaction_type') != 'purchase' or len(ids) != 1
             or regions[0].get('region_id') != ids[0]
             or compact_text(retry.get('original_description') or '') != compact_text(raw)
             or compact_text(regions[0].get('original_text') or '') != compact_text(raw)):
@@ -49,17 +51,36 @@ def select_retry(item, retry, prepared, vocabulary, profiles, profile):
     region = regions[0]
     base = evidence(baseline)
     audit['baseline_evidence'] = base
+    audit['crop_provenance'] = region.get('crop_provenance')
+    audit['possible_annotation'] = region.get('possible_annotation')
     def valid_conf(value):
         return isinstance(value, (int, float)) and math.isfinite(value) and 0 <= value <= 1
-    options = [c for c in region.get('candidates', []) if c.get('text') and valid_conf(c.get('confidence'))]
-    votes = Counter(compact_text(c['text']) for c in options)
+    spatial = region.get('crop_provenance') or {}
+    if not isinstance(spatial, dict) or (spatial and spatial.get('source_region_id') != ids[0]):
+        audit['reason'] = 'Crop provenance does not match the current description region'
+        return finish()
+    candidates = region.get('candidates')
+    if not isinstance(candidates, list):
+        return finish()
+    options = [c for c in candidates if isinstance(c, dict) and isinstance(c.get('text'), str)
+               and c['text'].strip() and valid_conf(c.get('confidence'))]
+    support = defaultdict(set)
+    for candidate in options:
+        if (not spatial or candidate.get('spatially_clean') is True) and isinstance(candidate.get('variant'), str):
+            support[compact_text(candidate['text'])].add(candidate['variant'])
+    digit_sequence = re.findall(r'\d+', raw)
+    words = re.findall(r'[A-Z0-9]+', raw.upper())
     eligible = []
     for c in options:
         result = classify(c['text'])
         ev = evidence(result)
         reason = 'No stronger identity evidence'
         priority = 0
-        if compact_text(result['matching_description']) == compact_text(baseline['matching_description']):
+        if spatial and c.get('spatially_clean') is not True:
+            reason = 'Crop contains overlapping or off-line OCR evidence'
+        elif spatial and digit_sequence != re.findall(r'\d+', c['text']):
+            reason = 'Would change observed digits'
+        elif compact_text(result['matching_description']) == compact_text(baseline['matching_description']):
             reason = 'Same refined identity; keep baseline'
         elif base['exact_catalog']:
             reason = 'Baseline already has exact catalog support'
@@ -82,10 +103,25 @@ def select_retry(item, retry, prepared, vocabulary, profiles, profile):
               and re.findall(r'\d+', raw) == re.findall(r'\d+', c['text'])):
             priority = 1
             reason = 'Retry recovers a recognized battery model and brand without changing digit sequence'
+        elif (spatial.get('method') == 'perspective' and ev['types']
+              and set(ev['compatibility']) - set(base['compatibility'])
+              and not c.get('annotation_split')
+              and len(support[compact_text(c['text'])]) >= 2):
+            alternative_words = re.findall(r'[A-Z0-9]+', c['text'].upper())
+            changes = [(a, b) for a, b in zip(words, alternative_words) if a != b]
+            if (len(words) == len(alternative_words) and len(changes) == 1
+                    and changes[0][0].isalpha() and len(changes[0][0]) >= 3
+                    and Levenshtein.distance(*changes[0]) == 1
+                    and any(changes[0][1] in model.split() for model in ev['compatibility'])):
+                priority = 1
+                reason = 'Repeated aligned readings recover a known motorcycle model via one local edit'
+
         entry = {'source': c.get('variant'), 'text': c['text'], 'confidence': c['confidence'],
-                 'votes': votes[compact_text(c['text'])], 'identity': result['matching_description'],
+                 'votes': len(support[compact_text(c['text'])]), 'identity': result['matching_description'],
                  'evidence': ev, 'priority': priority, 'reason': reason}
         audit['candidates'].append(entry)
+        entry.update(spatially_clean=c.get('spatially_clean'), annotation_split=c.get('annotation_split', False),
+                     image_path=c.get('image_path'))
         if priority:
             eligible.append((entry, result))
     if not eligible:
