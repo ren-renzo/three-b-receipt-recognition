@@ -1,0 +1,43 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+
+# Private business dataset
+dataset/raw/
+dataset/processed/
+dataset/annotations/
+
+# Generated results
+outputs/
+
+dataset/metadata.csv
+dataset/metadata.tmp
+
+dataset/splits/
+
+# Virtual environments
+.venv/
+.venv-ocr/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# Environment variables
+.env
+.env.*
+
+# OCR model caches
+.paddleocr/
+.paddlex/
+
+# Generated outputs
+outputs/
+
+# Private receipt images
+dataset/raw/
+dataset/processed/

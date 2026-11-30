@@ -1,0 +1,33 @@
+{
+    "version": "1.2.0",
+    "supplier_profiles": {
+        "delivery_compound": {
+            "supplier_name": null,
+            "code_position": "suffix",
+            "known_codes": [
+                "CAS",
+                "ELS",
+                "AS",
+                "LCS",
+                "LUS",
+                "UN"
+            ],
+            "quantity_rules": {
+                "format": "compound",
+                "notation": "quantity x multiplier",
+                "confirmed_multipliers": [
+                    1
+                ],
+                "default_unit": "PC",
+                "interpretation_confirmed": true
+            },
+            "joined_suffix_rules": {
+                "motorcycle_model_supported": true,
+                "allowed_codes": [
+                    "LUS",
+                    "LCS"
+                ]
+            }
+        }
+    }
+}

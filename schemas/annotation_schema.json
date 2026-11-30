@@ -1,0 +1,282 @@
+
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "3B Receipt Engine Annotation Schema",
+    "description": "Universal schema for receipt dataset annotations",
+    "type": "object",
+    "required": [
+        "receipt_id",
+        "filename",
+        "supplier",
+        "document_type",
+        "document_number",
+        "currency",
+        "items",
+        "receipt_total",
+        "verified"
+    ],
+    "properties": {
+        "receipt_id": {
+            "type": "string",
+            "pattern": "^receipt_[0-9]+$"
+        },
+        "filename": {
+            "type": "string",
+            "minLength": 1
+        },
+        "supplier": {
+            "type": ["string", "null"]
+        },
+        "document_type": {
+            "type": "string",
+            "enum": [
+                "quotation",
+                "quotation_slip",
+                "delivery_receipt",
+                "sales_invoice",
+                "order_slip",
+                "price_list",
+                "unknown"
+            ]
+        },
+        "document_number": {
+            "type": ["string", "null"]
+        },
+        "date": {
+            "type": ["string", "null"],
+            "format": "date"
+        },
+        "time": {
+            "type": ["string", "null"],
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]$"
+        },
+        "effective_date": {
+            "type": ["string", "null"],
+            "format": "date"
+        },
+        "page_number": {
+            "type": ["integer", "null"],
+            "minimum": 1
+        },
+        "currency": {
+            "type": "string",
+            "const": "PHP"
+        },
+        "items": {
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/product"
+            }
+        },
+        "returns": {
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/product"
+            }
+        },
+        "return_reference": {
+            "type": ["string", "null"]
+        },
+        "total_quantity": {
+            "type": ["integer", "null"],
+            "minimum": 0
+        },
+        "total_lines": {
+            "type": "integer",
+            "minimum": 0
+        },
+        "total_return_quantity": {
+            "type": "integer",
+            "minimum": 0
+        },
+        "quantity_by_unit": {
+            "type": "object",
+            "additionalProperties": {
+                "type": "integer",
+                "minimum": 0
+            }
+        },"initial_subtotal": {
+            "$ref": "#/$defs/money"
+        },
+        "subtotal": {
+            "$ref": "#/$defs/money"
+        },
+        "calculated_subtotal": {
+            "$ref": "#/$defs/money"
+        },
+        "page_subtotal": {
+            "$ref": "#/$defs/money"
+        },
+        "freight": {
+            "$ref": "#/$defs/money"
+        },
+        "discount": {
+            "$ref": "#/$defs/money"
+        },
+        "additional_discount": {
+            "$ref": "#/$defs/money"
+        },
+        "adjustment": {
+            "$ref": "#/$defs/money"
+        },
+        "return_total": {
+            "$ref": "#/$defs/money"
+        },
+        "receipt_total": {
+            "$ref": "#/$defs/money"
+        },
+        "payments": {
+            "$ref": "#/$defs/money"
+        },
+        "balance": {
+            "$ref": "#/$defs/money"
+        },
+        "change": {
+            "$ref": "#/$defs/money"
+        },
+        "payment_method": {
+            "type": ["string", "null"]
+        },
+        "sales_excluding_vat": {
+            "$ref": "#/$defs/money"
+        },
+        "net_sales": {
+            "$ref": "#/$defs/money"
+        },
+        "plus_vat_amount": {
+            "$ref": "#/$defs/money"
+        },
+        "vatable_sales": {
+            "$ref": "#/$defs/money"
+        },
+        "vat_exempt_sales": {
+            "$ref": "#/$defs/money"
+        },
+        "vat_zero_rated_sales": {
+            "$ref": "#/$defs/money"
+        },
+        "vat_amount": {
+            "$ref": "#/$defs/money"
+        },
+        "brand": {
+            "type": ["string", "null"]
+        },
+        "catalog_product_count": {
+            "type": "integer",
+            "minimum": 0
+        },
+        "is_purchase_document": {
+            "type": "boolean"
+        },
+        "eligible_for_stock_in": {
+            "type": "boolean"
+        },
+        "annotation_scope": {
+            "type": "string",
+            "enum": [
+                "document_classification",
+                "full_extraction"
+            ]
+        },
+        "notes": {
+            "type": ["string", "null"]
+        },
+        "verified": {
+            "type": "boolean"
+        }
+    },
+    "$defs": {
+        "money": {
+            "type": ["string", "null"],
+            "pattern": "^-?[0-9]+\\.[0-9]{2}$"
+        },
+        "product": {
+            "type": "object",
+            "required": [
+                "row_id",
+                "raw_description",
+                "item_name",
+                "specification",
+                "quantity",
+                "unit_cost",
+                "line_total"
+            ],
+            "properties": {
+                "row_id": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "raw_description": {
+                    "type": "string",
+                    "minLength": 1
+                },
+                "item_name": {
+                    "type": "string",
+                    "minLength": 1
+                },
+                "specification": {
+                    "type": ["string", "null"]
+                },
+                "raw_quantity": {
+                    "type": ["string", "null"]
+                },
+                "quantity": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "unit": {
+                    "type": ["string", "null"]
+                },
+                "units_per_package": {
+                    "type": ["integer", "null"],
+                    "minimum": 1
+                },
+                "srp": {
+                    "$ref": "#/$defs/money"
+                },
+                "original_price": {
+                    "$ref": "#/$defs/money"
+                },
+                "discount": {
+                    "$ref": "#/$defs/money"
+                },
+                "unit_cost": {
+                    "$ref": "#/$defs/money"
+                },
+                "line_total": {
+                    "$ref": "#/$defs/money"
+                }
+            },
+            "additionalProperties": false
+        }
+    },
+    "allOf": [
+        {
+            "if": {
+                "properties": {
+                    "document_type": {
+                        "const": "price_list"
+                    }
+                }
+            },
+            "then": {
+                "required": [
+                    "is_purchase_document",
+                    "eligible_for_stock_in"
+                ],
+                "properties": {
+                    "items": {
+                        "maxItems": 0
+                    },
+                    "is_purchase_document": {
+                        "const": false
+                    },
+                    "eligible_for_stock_in": {
+                        "const": false
+                    }
+                }
+            }
+        }
+    ],
+    "additionalProperties": false
+}
